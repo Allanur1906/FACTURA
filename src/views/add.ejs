@@ -1,0 +1,108 @@
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0" style="border-radius: 1rem;">
+      <div class="card-body p-4">
+        <h3 class="mb-3">Add factura / bon</h3>
+        <p class="text-muted mb-4">Upload a photo of the receipt. We’ll auto-detect company and date. You only choose method and sum.</p>
+
+        <!-- Upload + OCR -->
+        <form id="uploadForm" class="mb-4" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label">Upload image (or take a photo)</label>
+            <input class="form-control" type="file" name="image" accept="image/*" capture="environment" required>
+          </div>
+          <button class="btn btn-secondary" type="submit" id="ocrBtn">Run OCR</button>
+          <span id="ocrStatus" class="ms-3 text-muted"></span>
+        </form>
+
+        <!-- Minimal user form -->
+        <form id="detailsForm">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label">Payment method</label>
+              <select class="form-select" name="method" id="method">
+                <option>Cash</option>
+                <option>Card</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Sum (lei)</label>
+              <input class="form-control" type="number" step="0.01" min="0" name="sum" id="sum" placeholder="0.00" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Explanation (optional)</label>
+              <textarea class="form-control" rows="2" name="explanation" id="explanation" placeholder="e.g. radiografie, medicamente"></textarea>
+            </div>
+          </div>
+
+          <!-- Hidden fields filled by OCR -->
+          <input type="hidden" name="company" id="company">
+          <input type="hidden" name="date_doc" id="date_doc">
+          <input type="hidden" name="file" id="file">
+
+          <div class="mt-4 d-grid">
+            <button class="btn btn-primary btn-lg" id="submitBtn" type="submit" disabled>Submit</button>
+          </div>
+        </form>
+
+        <div class="text-end mt-3">
+          <a href="/records" class="btn btn-outline-secondary btn-sm">Open database</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const uploadForm = document.getElementById('uploadForm');
+const detailsForm = document.getElementById('detailsForm');
+const ocrStatus = document.getElementById('ocrStatus');
+const submitBtn = document.getElementById('submitBtn');
+
+// Enable submit after OCR finishes (even if extraction failed)
+uploadForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  ocrStatus.textContent = 'Uploading & recognizing...';
+  const fd = new FormData(uploadForm);
+  const res = await fetch('/api/upload', { method: 'POST', body: fd });
+  const data = await res.json();
+  if (data.ok) {
+    ocrStatus.textContent = 'OCR done ✓ Review and submit.';
+    document.getElementById('file').value = data.file;
+    if (data.extracted.company) document.getElementById('company').value = data.extracted.company;
+    if (data.extracted.date_doc) document.getElementById('date_doc').value = data.extracted.date_doc;
+  } else {
+    ocrStatus.textContent = 'OCR failed — you can still submit.';
+  }
+  submitBtn.disabled = false; // always allow submit after upload
+});
+
+// Allow submit if user changes sum/method (even before OCR) after a file was chosen
+uploadForm.querySelector('input[type="file"]').addEventListener('change', () => {
+  submitBtn.disabled = false;
+});
+
+detailsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(detailsForm);
+  const payload = Object.fromEntries(fd.entries());
+
+  // Basic guard
+  if (!payload.sum || Number(payload.sum) <= 0) {
+    alert('Please enter a valid sum.');
+    return;
+  }
+
+  const res = await fetch('/api/submit', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (data.ok) {
+    window.location.href = '/records';
+  } else {
+    alert('Save failed');
+  }
+});
+</script>

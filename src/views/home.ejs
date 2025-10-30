@@ -1,0 +1,27 @@
+
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h3 class="card-title mb-3">Welcome, <%= user.username %></h3>
+        <p class="text-muted">Smart expense capture from factura / bon with OCR.</p>
+        <a href="/add" class="btn btn-primary btn-lg">Add new factura</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h5 class="mb-3">Current balances</h5>
+        <div class="d-flex justify-content-between fs-5">
+          <span>Cash</span><span class="fw-bold"><%= Number(balances.cash_balance).toFixed(2) %> lei</span>
+        </div>
+        <div class="d-flex justify-content-between fs-5">
+          <span>Bank</span><span class="fw-bold"><%= Number(balances.bank_balance).toFixed(2) %> lei</span>
+        </div>
+        <hr>
+        <a href="/records" class="btn btn-outline-secondary">Open database</a>
+      </div>
+    </div>
+  </div>
+</div>

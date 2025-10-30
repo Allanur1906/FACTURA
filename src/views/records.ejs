@@ -1,0 +1,98 @@
+<div class="card shadow-sm border-0">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="mb-0">Database (Excel mode)</h4>
+      <div class="d-flex gap-2">
+        <input id="searchInput" class="form-control form-control-sm" placeholder="Search...">
+        <a href="/add" class="btn btn-primary btn-sm">Add factura</a>
+      </div>
+    </div>
+
+    <!-- Tabulator container -->
+    <div id="grid"></div>
+  </div>
+</div>
+
+<link href="https://unpkg.com/tabulator-tables@5.6.2/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://unpkg.com/tabulator-tables@5.6.2/dist/js/tabulator.min.js"></script>
+
+<script>
+async function fetchRecords() {
+  const res = await fetch('/api/records');
+  const json = await res.json();
+  return json.records || [];
+}
+
+function editableText(field) {
+  return { title: field, field, editor:"input", headerSort:true };
+}
+
+function editableNumber(field) {
+  return { title: field, field, editor:"number", headerSort:true, formatter:"money", formatterParams:{decimal:".", thousand:",", symbol:"", precision:2} };
+}
+
+(async () => {
+  const data = await fetchRecords();
+
+  const table = new Tabulator("#grid", {
+    data,
+    layout:"fitDataStretch",
+    reactiveData:true,
+    pagination:"local",
+    paginationSize:15,
+    height:"650px",
+    columns:[
+      { title:"#", field:"id", width:60, headerSort:true },
+      { title:"Sent?", field:"sent", editor:"select", editorParams:{values:{0:"NO",1:"YES"}}, formatter:(cell)=>cell.getValue()? "YES":"NO", width:80 },
+      editableText("purchaser"),
+      editableText("company"),
+      { title:"date_doc", field:"date_doc", editor:"input", width:130 },
+      { title:"date_paid", field:"date_paid", editor:"input", width:130 },
+      { title:"fiscal", field:"fiscal", editor:"select", editorParams:{values:{0:"NO",1:"YES"}}, formatter:(c)=>c.getValue()? "YES":"NO", width:80 },
+      editableText("bon_nr"),
+      editableText("invoice_nr"),
+      editableNumber("cash"),
+      editableNumber("bank"),
+      editableNumber("spent"),
+      { title:"method", field:"method", editor:"select", editorParams:{values:["Cash","Card"]}, width:100 },
+      editableNumber("cash_balance"),
+      editableNumber("bank_balance"),
+      editableText("responsible"),
+      editableText("explanation"),
+      editableText("class"),
+      editableText("code"),
+      editableText("link"),
+      { title:"image", field:"image_path", formatter:(cell)=> cell.getValue() ? `<a href="${cell.getValue()}" target="_blank">View</a>` : "", width:90 }
+    ],
+    cellEdited: async function(cell){
+      const row = cell.getRow().getData();
+      const field = cell.getField();
+      const value = cell.getValue();
+
+      // send inline update
+      const res = await fetch(`/api/expenses/${row.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type':'application/json' },
+        body: JSON.stringify({ field, value })
+      });
+      const ok = (await res.json()).ok;
+      if(!ok){
+        alert('Update failed');
+        cell.restoreOldValue();
+      }
+    }
+  });
+
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    const v = e.target.value;
+    if (v) table.setFilter([
+      [{field:"company", type:"like", value:v}],
+      [{field:"explanation", type:"like", value:v}],
+      [{field:"invoice_nr", type:"like", value:v}],
+      [{field:"bon_nr", type:"like", value:v}],
+      [{field:"responsible", type:"like", value:v}]
+    ]);
+    else table.clearFilter();
+  });
+})();
+</script>
